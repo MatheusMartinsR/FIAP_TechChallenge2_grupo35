@@ -1,11 +1,11 @@
 package com.tech_challange.grupo35.integration;
 
 import org.junit.jupiter.api.Test;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
-import org.springframework.web.client.RestTemplate;
 import org.springframework.http.*;
+import org.springframework.web.client.HttpClientErrorException;
+import org.springframework.web.client.RestTemplate;
 
 import java.util.HashMap;
 import java.util.Map;
@@ -24,12 +24,27 @@ class UserTypeRestaurantIntegrationTest {
         return "http://localhost:" + port + path;
     }
 
+    private String ensureUserTypeExists(String name) {
+        try {
+            ResponseEntity<Map> resp = restTemplate.getForEntity(url("/api/v1/user-types?name=" + name), Map.class);
+            if (resp.getStatusCode().is2xxSuccessful() && resp.getBody() != null) {
+                return (String) ((Map) resp.getBody()).get("id");
+            }
+        } catch (HttpClientErrorException e) {
+            if (e.getStatusCode() != HttpStatus.NOT_FOUND) throw e;
+            // create if not found
+            Map<String, String> body = Map.of("name", name);
+            ResponseEntity<Map> create = restTemplate.postForEntity(url("/api/v1/user-types"), body, Map.class);
+            assertThat(create.getStatusCode()).isEqualTo(HttpStatus.CREATED);
+            return (String) ((Map) create.getBody()).get("id");
+        }
+        throw new IllegalStateException("Could not ensure user type exists: " + name);
+    }
+
     @Test
     void fullFlow_createUserType_createUser_assignType_createRestaurant() {
-        // RESTAURANT_OWNER já vem semeado por migração; busca o id pelo nome
-        ResponseEntity<Map> utResp = restTemplate.getForEntity(url("/api/v1/user-types?name=RESTAURANT_OWNER"), Map.class);
-        assertThat(utResp.getStatusCode()).isEqualTo(HttpStatus.OK);
-        String userTypeId = (String) ((Map) utResp.getBody()).get("id");
+        // Ensure RESTAURANT_OWNER exists (migrations may not run on H2 in tests)
+        String userTypeId = ensureUserTypeExists("RESTAURANT_OWNER");
 
         // create user
         Map<String, Object> userAddress = new HashMap<>();
@@ -46,7 +61,9 @@ class UserTypeRestaurantIntegrationTest {
         userReq.put("login", "owner1");
         userReq.put("password", "pass123");
         userReq.put("address", userAddress);
-        userReq.put("cpf", "00000000000");
+        long cpfSeed = Math.abs(System.currentTimeMillis() % 100000000000L);
+        String cpf = String.format("%011d", cpfSeed);
+        userReq.put("cpf", cpf);
 
         ResponseEntity<Map> userResp = restTemplate.postForEntity(url("/api/v1/users"), userReq, Map.class);
         assertThat(userResp.getStatusCode()).isEqualTo(HttpStatus.CREATED);
@@ -78,6 +95,7 @@ class UserTypeRestaurantIntegrationTest {
         address.put("city", "Cidade");
         address.put("state", "ST");
         address.put("zipCode", "00000-000");
+
 
         Map<String, Object> restoReq = new HashMap<>();
         restoReq.put("name", "Restaurante Teste");
