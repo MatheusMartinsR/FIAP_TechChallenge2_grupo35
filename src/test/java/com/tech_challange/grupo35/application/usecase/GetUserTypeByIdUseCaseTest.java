@@ -1,6 +1,5 @@
 package com.tech_challange.grupo35.application.usecase;
 
-import com.tech_challange.grupo35.application.dto.UserTypeResponse;
 import com.tech_challange.grupo35.application.port.out.UserTypeRepository;
 import com.tech_challange.grupo35.domain.exception.UserTypeNotFoundException;
 import com.tech_challange.grupo35.domain.model.UserType;
@@ -29,15 +28,13 @@ class GetUserTypeByIdUseCaseTest {
     @Test
     void returnsUserTypeWhenFound() {
         UUID id = UUID.randomUUID();
-        UserType userType = new UserType();
-        userType.setId(id);
-        userType.setName("CUSTOMER");
+        UserType userType = UserType.reconstitute(id, "CUSTOMER");
         when(userTypeRepository.findById(id)).thenReturn(Optional.of(userType));
 
-        UserTypeResponse response = useCase.execute(id);
+        UserType response = useCase.execute(id);
 
-        assertEquals(id, response.id());
-        assertEquals("CUSTOMER", response.name());
+        assertEquals(id, response.getId());
+        assertEquals("CUSTOMER", response.getName());
     }
 
     @Test

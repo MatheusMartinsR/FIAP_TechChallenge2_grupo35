@@ -10,22 +10,23 @@ import org.springframework.stereotype.Component;
 public class UserEntityMapper {
 
     private final UserTypeEntityMapper userTypeMapper;
+    private final AddressEntityMapper addressMapper;
 
     public User toDomain(UserEntity entity) {
         if (entity == null) {
             return null;
         }
-        User user = new User();
-        user.setId(entity.getId());
-        user.setName(entity.getName());
-        user.setEmail(entity.getEmail());
-        user.setLogin(entity.getLogin());
-        user.setPassword(entity.getPassword());
-        user.setAddress(entity.getAddress());
-        user.setCpf(entity.getCpf());
-        user.setLastUpdatedAt(entity.getLastUpdatedAt());
-        user.setUserType(userTypeMapper.toDomain(entity.getUserType()));
-        return user;
+        return User.reconstitute(
+                entity.getId(),
+                entity.getName(),
+                entity.getEmail(),
+                entity.getLogin(),
+                entity.getPassword(),
+                addressMapper.toDomain(entity.getAddress()),
+                entity.getCpf(),
+                entity.getLastUpdatedAt(),
+                userTypeMapper.toDomain(entity.getUserType())
+        );
     }
 
     public UserEntity toEntity(User domain) {
@@ -38,7 +39,7 @@ public class UserEntityMapper {
         entity.setEmail(domain.getEmail());
         entity.setLogin(domain.getLogin());
         entity.setPassword(domain.getPassword());
-        entity.setAddress(domain.getAddress());
+        entity.setAddress(addressMapper.toEmbeddable(domain.getAddress()));
         entity.setCpf(domain.getCpf());
         entity.setLastUpdatedAt(domain.getLastUpdatedAt());
         entity.setUserType(userTypeMapper.toEntity(domain.getUserType()));
